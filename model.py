@@ -146,8 +146,8 @@ class GQA(nn.Module):
         K=K.reshape(B,n_heads,L,dim_head)  
         V=V.reshape(B,n_heads,L,dim_head)
    
-        # In decode, S=1 but L > 1. The mask must be shape (S, L), not (S, S).
-        # We use absolute positions to correctly apply causal + sliding window masking.
+        # in decode, S=1 but L > 1. The mask must be shape (S, L), not (S, S).
+        #we use absolute positions to correctly apply causal + sliding window masking.
         query_start_pos = L - S
         row = torch.arange(query_start_pos, L, device=X.device).unsqueeze(1)  # shape: (S, 1)
         col = torch.arange(L, device=X.device)                                # shape: (L,)
@@ -218,9 +218,9 @@ class LLM(nn.Module):
             elif method=="top_k":
                 logits = next_token_logits  # (B,vocab_size)
                 top_k_logits, top_k_indices = torch.topk(logits, top_k, dim=-1)   # (B,top_k)
-                # 2. Convert top k logits to probabilities
+                # Convert top k logits to probabilities
                 top_k_probs = F.softmax(top_k_logits, dim=-1)    # (B,top_k)
-                # 3. Sample a relative index (0 to k-1) and map it back to the true token ID
+                # Sample a relative index (0 to k-1) and map it back to the true token ID
                 sampled_relative_idx = torch.multinomial(top_k_probs, num_samples=1)   # (B,1)
                 next_token = top_k_indices[sampled_relative_idx]  # ()
             elif method=="top_p":
@@ -246,13 +246,13 @@ class LLM(nn.Module):
                 
         return tokenizer.decode(ids.squeeze(0).tolist()) #convert ids in list of int, then decode
 
-def train(model, text, epochs=1000, start_epoch=0, optimizer=None):
+def train(model, text, epochs=1, optimizer=None):
     model.clear_cache()
     criterion = nn.CrossEntropyLoss()
     if optimizer is None:
         optimizer = torch.optim.AdamW(params=model.parameters(), lr=3e-4)
         
-    for epoch in range(start_epoch, epochs):
+    for epoch in range(epochs):
         model.clear_cache()
         X, Y = get_batch(text,tokenizer) # each ids of size (B,S)
         B, S = X.shape[0], X.shape[1]
@@ -273,14 +273,14 @@ def train(model, text, epochs=1000, start_epoch=0, optimizer=None):
 model=LLM(d_model)
 response=model.generate_tokens("Harry")
 print(response)
-# 1. Capture the optimizer returned by the train function
+# captures the optimizer returned by the train function
 optimizer = train(model, text)
 
-# 2. Pass the optimizer to save_checkpoint in the correct position
-# (Assuming your utils.py signature is: def save_checkpoint(model, optimizer, filepath, epoch))
-save_checkpoint(model, optimizer, "llm_weights.pth", epoch=0)
 
-# 3. Test generation after loading/training
+
+save_checkpoint(model, optimizer, "llm_weights.pth")
+
+# tests generation after loading/training
 response = model.generate_tokens("Harry")
 print(response)
 
